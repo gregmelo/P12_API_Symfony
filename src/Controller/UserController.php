@@ -92,9 +92,23 @@ class UserController extends AbstractController
         $em->persist($user);
         $em->flush();
 
+        $roleEntities = $user->getRoleEntities();
+        $roleName = null;
+        if (!$roleEntities->isEmpty()) {
+            $firstRole = $roleEntities->first();
+            if ($firstRole !== false) {
+                $roleName = $firstRole->getName();
+            }
+        }
+
         return $this->json([
             'message' => 'Utilisateur créé avec succès',
-            'id' => $user->getId()
+            'id' => $user->getId(),
+            'email' => $user->getEmail(),
+            'city' => $user->getCity(),
+            'role' => $roleName,
+            'createdAt' => $user->getCreatedAt()?->format('Y-m-d H:i:s'),
+            'updatedAt' => $user->getUpdatedAt()?->format('Y-m-d H:i:s'),
         ], 201);
     }
 
@@ -131,6 +145,11 @@ class UserController extends AbstractController
         $data = json_decode($request->getContent(), true);
         if (!is_array($data)) {
             return $this->json(['error' => 'Corps de requête invalide'], 400);
+        }
+
+        // Permettre aussi un champ unique "role" (string) pour plus de simplicité côté client
+        if (array_key_exists('role', $data) && !array_key_exists('roles', $data)) {
+            $data['roles'] = [$data['role']];
         }
 
         // Mise à jour éventuelle de l'email, avec contrôle d'unicité
@@ -178,8 +197,15 @@ class UserController extends AbstractController
         // Mise à jour éventuelle des rôles de l'utilisateur
         // On attend un tableau de noms de rôles, par exemple : ["ROLE_USER", "ROLE_ADMIN"]
         if (array_key_exists('roles', $data)) {
-            if (!is_array($data['roles'])) {
-                return $this->json(['error' => 'Le champ "roles" doit être un tableau de noms de rôles'], 400);
+            $rolesInput = $data['roles'];
+
+            // Autoriser soit un tableau, soit une simple chaîne "ROLE_ADMIN"
+            if (is_string($rolesInput)) {
+                $rolesInput = [$rolesInput];
+            }
+
+            if (!is_array($rolesInput)) {
+                return $this->json(['error' => 'Le champ "roles" doit être un tableau de noms de rôles ou une chaîne'], 400);
             }
 
             // On vide d'abord tous les rôles actuels
@@ -188,7 +214,7 @@ class UserController extends AbstractController
             }
 
             // Puis on ajoute chaque rôle demandé
-            foreach ($data['roles'] as $roleName) {
+            foreach ($rolesInput as $roleName) {
                 if (!is_string($roleName) || trim($roleName) === '') {
                     return $this->json(['error' => 'Chaque rôle doit être une chaîne non vide'], 400);
                 }
@@ -207,11 +233,51 @@ class UserController extends AbstractController
         $user->setUpdatedAt(new \DateTimeImmutable());
         $em->flush();
 
+        $roleEntities = $user->getRoleEntities();
+        $roleName = null;
+        if (!$roleEntities->isEmpty()) {
+            $firstRole = $roleEntities->first();
+            if ($firstRole !== false) {
+                $roleName = $firstRole->getName();
+            }
+        }
+
         return $this->json([
             'message' => 'Utilisateur mis à jour avec succès',
             'id' => $user->getId(),
             'email' => $user->getEmail(),
             'city' => $user->getCity(),
+            'role' => $roleName,
+            'createdAt' => $user->getCreatedAt()?->format('Y-m-d H:i:s'),
+            'updatedAt' => $user->getUpdatedAt()?->format('Y-m-d H:i:s'),
+        ], 200);
+    }
+
+    /**
+     * Récupère le détail d'un utilisateur par son identifiant.
+     */
+    #[Route('/{id}', name: 'show', methods: ['GET'])]
+    public function show(int $id, UserRepository $userRepository): JsonResponse
+    {
+        $user = $userRepository->find($id);
+        if (!$user) {
+            return $this->json(['error' => 'Utilisateur non trouvé'], 404);
+        }
+
+        $roleEntities = $user->getRoleEntities();
+        $roleName = null;
+        if (!$roleEntities->isEmpty()) {
+            $firstRole = $roleEntities->first();
+            if ($firstRole !== false) {
+                $roleName = $firstRole->getName();
+            }
+        }
+
+        return $this->json([
+            'id' => $user->getId(),
+            'email' => $user->getEmail(),
+            'city' => $user->getCity(),
+            'role' => $roleName,
             'createdAt' => $user->getCreatedAt()?->format('Y-m-d H:i:s'),
             'updatedAt' => $user->getUpdatedAt()?->format('Y-m-d H:i:s'),
         ], 200);
