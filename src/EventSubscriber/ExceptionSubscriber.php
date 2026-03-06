@@ -5,42 +5,33 @@ namespace App\EventSubscriber;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
-use Symfony\Component\HttpKernel\Event\ViewEvent;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
-/**
- * Abonne global pour transformer les exceptions en réponses JSON cohérentes.
- */
 class ExceptionSubscriber implements EventSubscriberInterface
 {
-    public static function getSubscribedEvents(): array
+    public function onKernelException(ExceptionEvent $event)
     {
-        return [
-            KernelEvents::EXCEPTION => ['onKernelException', 0],
-        ];
+        $exception = $event->getThrowable();
+ 
+        if ($exception instanceof HttpException){
+            $data = [
+                'status' => $exception->getStatusCode(),
+                'message' => $exception->getMessage()
+            ];
+            $event->setResponse(new JsonResponse($data));
+        } else {
+            $data = [
+                'status' => 500, // Le status n'existe pas car ce n'est pas une exception HTTP, donc on met 500 par défaut.
+                'message' => $exception->getMessage()
+            ];
+            $event->setResponse(new JsonResponse($data));
+        }
     }
 
-    public function onKernelException(ExceptionEvent $event): void
+    public static function getSubscribedEvents()
     {
-        $throwable = $event->getThrowable();
-
-        // Si c'est déjà une HttpException, on reprend le code/status
-        if ($throwable instanceof HttpExceptionInterface) {
-            $statusCode = $throwable->getStatusCode();
-            $headers = $throwable->getHeaders();
-        } else {
-            // Par défaut on masque les détails et on renvoie 500
-            $statusCode = JsonResponse::HTTP_INTERNAL_SERVER_ERROR;
-            $headers = [];
-        }
-
-        $data = [
-            'error' => $throwable->getMessage() ?: 'Une erreur est survenue.',
+        return [
+            'kernel.exception' => 'onKernelException',
         ];
-
-        $response = new JsonResponse($data, $statusCode, $headers);
-
-        $event->setResponse($response);
     }
 }
