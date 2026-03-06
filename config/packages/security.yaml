@@ -38,8 +38,8 @@ security:
         - { path: ^/meteo, roles: ROLE_USER }
 
         # Routes réservées aux administrateurs
-        - { path: ^/conseil, roles: ROLE_ADMIN, methods: [POST, PUT, DELETE] }
-        - { path: ^/user/\d+, roles: ROLE_ADMIN, methods: [PUT, DELETE] }
+        - { path: ^/conseil, roles: ROLE_ADMIN, methods: [POST, PUT, DELETE, PATCH] }
+        - { path: ^/user/\d+, roles: ROLE_ADMIN, methods: [GET, PUT, PATCH, DELETE] }
 
 when@test:
     security:

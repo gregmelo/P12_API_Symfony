@@ -22,3 +22,7 @@
 ###> lexik/jwt-authentication-bundle ###
 /config/jwt/*.pem
 ###< lexik/jwt-authentication-bundle ###
+
+liste_extentions.docx
+questions.docx
+tableau_des_requetes.odt
